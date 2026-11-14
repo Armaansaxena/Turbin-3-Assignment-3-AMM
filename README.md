@@ -1,55 +1,102 @@
-# Assignment 1: Constant Product AMM (Solana/Anchor)
+# Constant-Product AMM (Solana / Anchor)
 
-**Course:** Week 4 - Automated Market Makers
-**Status:** Completed
-**Submission Date:** May 26, 2026
+A constant-product automated market maker (`x * y = k`) written from scratch in Rust with the Anchor framework. Built during the Turbin3 Builders Cohort (Q2 2026).
 
-## 📝 Assignment Tasks
+- **Program ID (devnet):** [`HJCgZr5DHaaiWRcS6vybYZdoQS7B7Vs9ZW7Qa4vdAzfp`](https://explorer.solana.com/address/HJCgZr5DHaaiWRcS6vybYZdoQS7B7Vs9ZW7Qa4vdAzfp?cluster=devnet)
+- **Stack:** Rust, Anchor, TypeScript (tests)
+- **Status:** Educational project, not audited. Do not use with real funds.
 
-1.  **Write the AMM program from scratch:** 
-    *   Implemented a full Constant Product AMM using the Anchor framework.
-    *   Features include deterministic PDA derivation, `u128` math precision, and liquidity provider token management.
-2.  **Write tests covering all instructions:**
-    *   Full TypeScript test suite implemented in `tests/amm_tests.ts`.
-    *   Instructions covered: `initialize`, `deposit`, `swap`, and `withdraw`.
-3.  **Well-written README:** (This file).
-4.  **Tests Passing:** Verification output provided below.
+## Features
 
-## 🚀 Program Overview
+- Pool creation for any pair of SPL token mints with a configurable swap fee in basis points
+- Liquidity provision with LP tokens minted on deposit and burned on withdrawal
+- Swaps priced by the constant-product invariant
+- Slippage protection on swaps via a user-supplied minimum output amount
+- Proportional-deposit checks so liquidity is added at the pool's current ratio
+- Checked arithmetic with `u128` widening for intermediate products
 
-This AMM implementation follows the `x * y = k` formula. It includes advanced safety features like:
-- **Deterministic PDA Seeds:** Mints are sorted to ensure a unique pool address per pair.
-- **Slippage Guards:** Users can specify minimum output amounts.
-- **Deposit Ratio Checks:** Ensures liquidity is added proportionally to prevent value loss.
+## Instructions
 
-## 🛠 Instructions
+| Instruction | What it does |
+|-------------|--------------|
+| `initialize` | Creates a pool for two mints with a fee (bps), plus the LP mint and both token vaults |
+| `deposit` | Adds liquidity at the current ratio and mints LP tokens to the depositor |
+| `swap` | Exchanges one token for the other along the `x * y = k` curve, reverting if output is below the caller's minimum |
+| `withdraw` | Burns LP tokens and returns the proportional share of both vaults |
 
-- **Initialize:** Setup a new pool with two token mints and a custom fee (bps).
-- **Deposit:** Add liquidity to receive LP tokens.
-- **Swap:** Exchange tokens based on the invariant formula.
-- **Withdraw:** Burn LP tokens to reclaim underlying assets.
+## Architecture
 
-## 🧪 Running Tests
+All state lives in program-derived accounts:
 
-To verify the submission and generate the required screenshot:
+- **Pool**: stores the pool configuration (mints, fee, vault and LP mint references)
+- **LP mint**: PDA-controlled mint for liquidity-provider shares
+- **Token vaults**: one PDA-owned token account per mint, holding the pool's reserves
+
+**Deterministic pool addresses.** The two mint addresses are sorted before being used as PDA seeds, so a pair always maps to exactly one pool regardless of the order the caller passes the mints in. This prevents duplicate pools for the same pair.
+
+## Swap math
+
+The pool maintains the invariant `reserve_x * reserve_y = k`. For an input amount `dx` with fee `f` (in bps, out of 10,000):
+
+```
+dx_after_fee = dx * (10_000 - f) / 10_000
+dy = reserve_y * dx_after_fee / (reserve_x + dx_after_fee)
+```
+
+Intermediate products are computed in `u128` using checked operations so large reserves cannot silently overflow, and results are converted back to `u64` with an explicit check.
+
+## Safety properties
+
+- **Slippage guard:** `swap` takes a minimum output and fails if the computed output is lower.
+- **Ratio check on deposit:** liquidity must be supplied proportionally to current reserves, so a depositor cannot donate value to the pool through a skewed deposit.
+- **Overflow safety:** checked arithmetic throughout, with `u128` widening for products.
+- **Unique pool per pair:** enforced by the sorted-mint PDA seeds.
+
+## Getting started
+
+### Prerequisites
+
+- Rust and the Solana CLI
+- Anchor CLI
+- Node.js and Yarn or npm
+
+### Install
 
 ```bash
-# 1. Start a local validator (if not already running)
+git clone https://github.com/Armaansaxena/Constant-Product-AMM
+cd Constant-Product-AMM
+npm install   
+```
+
+### Run the tests
+
+```bash
+# Terminal 1: start a local validator
 solana-test-validator --reset
 
-# 2. Run the tests
+# Terminal 2: run the suite against it
 anchor test --skip-local-validator
 ```
 
-### Tests Passing Screenshot
+The test suite is in `tests/amm_tests.ts` and covers all four instructions: `initialize`, `deposit`, `swap` and `withdraw`.
+
+### Test output
 ![Tests Passing](./test-passing.png)
 
-## 📜 Technical Implementation Details
 
-- **Language:** Rust (Anchor Framework)
-- **Math:** Checked arithmetic with `u128` widening for product calculations.
-- **State Management:** PDAs for Pool, LP Mint, and Token Vaults.
 
----
-**Author:** [Your Name/ID]
-**Repository:** [Link to this Repo]
+## Known limitations
+
+- Not audited. This is a learning project and should not hold real funds.
+- No oracle, no concentrated liquidity and no multi-hop routing.
+- Prices follow the pool's own reserves only, so large trades move the price significantly (as in any constant-product pool).
+
+## Possible next steps
+
+- Property-based tests asserting that `k` never decreases across random sequences of swaps
+- A written self-audit covering first-depositor behavior, rounding direction and account validation
+- Fee-collection accounting for the protocol
+
+## Author
+
+Armaan Saxena. [GitHub](https://github.com/Armaansaxena)

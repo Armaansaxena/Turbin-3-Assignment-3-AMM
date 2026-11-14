@@ -9,7 +9,7 @@ pub mod constants;
 // No collision: each instruction file now has a uniquely-named public function
 use instructions::*;
 
-declare_id!("2AixtNQtF9kMe3n4GmUAXnWSqkrfGZyEazexwytCbuw8");
+declare_id!("HJCgZr5DHaaiWRcS6vybYZdoQS7B7Vs9ZW7Qa4vdAzfp");
 
 #[program]
 pub mod amm {

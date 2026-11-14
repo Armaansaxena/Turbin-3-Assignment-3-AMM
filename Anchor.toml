@@ -6,7 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-amm = "2AixtNQtF9kMe3n4GmUAXnWSqkrfGZyEazexwytCbuw8"
+amm = "HJCgZr5DHaaiWRcS6vybYZdoQS7B7Vs9ZW7Qa4vdAzfp"
+
+[programs.devnet]
+amm = "HJCgZr5DHaaiWRcS6vybYZdoQS7B7Vs9ZW7Qa4vdAzfp"
 
 [registry]
 url = "https://api.apr.dev"
